@@ -42,11 +42,11 @@ TTFT measures time to the first generated token including reasoning, excluding o
 
 ## Training curves
 
-| Stage | Archived records | W&B |
+| Stage | Archived records |
 |---|---|
 | Visual pretraining, 125,504 updates | [492 training windows and 67 validations](results/Relay-pretrain.csv) |
 | Joint SFT, 46,485 examples | [2,906 updates and eight validations](results/Relay-sft.csv) |
 | Scratch SFT | [Training log](results/training/scratch.jsonl) |
 | RL, 50 updates | [Updates, rollouts and development scores](results/training/rl.jsonl) |
 
-Both W&B runs are historical imports, verified by reading back every logged numeric field. The archived CSV files retain original optimizer steps without interpolation. [Head diagnostics](results/diagnostics/) and [superseded runs](results/legacy/) are separate from the primary comparisons.
+The archived CSV files retain original optimizer steps without interpolation. [Head diagnostics](results/diagnostics/) and [superseded runs](results/legacy/) are separate from the primary comparisons.
