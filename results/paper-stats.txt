@@ -1,0 +1,15 @@
+HourVideo verified 6899 method-question pairs
+rl accuracy CI (21.12, 27.06) RL minus arm CI (0.0, 0.0) TTFT quartiles 42.2 47.0 53.8 median prompt 128 completed accuracy 31.87
+rag2 accuracy CI (17.23, 25.55) RL minus arm CI (-3.0, 8.53) TTFT quartiles 104.9 107.9 111.8 median prompt 1109 completed accuracy 32.23
+rag4 accuracy CI (20.15, 30.24) RL minus arm CI (-7.09, 5.08) TTFT quartiles 173.9 188.1 196.8 median prompt 2091 completed accuracy 34.05
+rag8 accuracy CI (21.16, 29.84) RL minus arm CI (-7.2, 4.32) TTFT quartiles 317.3 326.9 334.9 median prompt 4053 completed accuracy 31.46
+rag16 accuracy CI (23.94, 32.74) RL minus arm CI (-9.74, 1.61) TTFT quartiles 610.9 635.9 651.6 median prompt 7977 completed accuracy 32.13
+recent768 accuracy CI (25.04, 35.45) RL minus arm CI (-12.38, 0.36) TTFT quartiles 4076.3 4145.2 4236.5 median prompt 47356 completed accuracy 31.47
+paired counts by truncation (Relay, RAG16), then hits
+0 0 348 110 113
+0 1 38 13 0
+1 0 97 0 30
+1 1 28 0 0
+videos with fewer correct, equal, more correct for Relay than RAG16
+Counter({-1: 14, 1: 5, 0: 5})
+chunks range 55 777

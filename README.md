@@ -76,6 +76,8 @@ The initial design called for a video bank that a language model could read. The
 
 Increasing the retrieval budget from two to sixteen clips raised observed accuracy by 7.04 points while adding 528 ms to median TTFT. Relay had the shortest delay before generation. For a robot waiting for a usable answer, the next measurement should include live indexing and time to the final answer. The 125 truncated Relay responses also warrant a longer-budget test.
 
+**Where did the 20-answer gap arise?** [Paired completion counts](results/paper-stats.txt) show that on 348 questions where both finished, Relay answered 110 correctly and RAG@16 answered 113. Cases where only one finished account for the other 17 answers of the net gap. A longer decoding budget could change both methods, so this breakdown cannot predict the effect of lifting the cap.
+
 **Does visual pretraining transfer?** On [510 held-out Ego4D questions](results/ego-transfer-8.csv), the pretrained reader ranked an annotated clip first 137 times after 500 supervised updates, versus 94 from scratch. By update 2,906 the counts were 195 and 189. [Final answer accuracy](results/ego510-sonnet.csv) was 33.14% versus 32.16%. With one run per initialization, the strongest evidence concerns early retrieval. The 64 development questions are excluded.
 
 ## 6. Repository layout
@@ -95,9 +97,10 @@ git clone https://github.com/mom-3/relay-ego4d.git
 cd relay-ego4d
 python3 tools/verify.py
 python3 tools/main_result.py
+python3 tools/paper_stats.py
 ```
 
-The first command after cloning and entering the repository checks training logs and both benchmarks. The second prints all six rows, the paired accuracy interval and the TTFT ratio.
+The first command after cloning and entering the repository checks training logs and both benchmarks. The second prints all six rows, the paired accuracy interval and the TTFT ratio. The third reproduces the completion breakdown, quartiles and intervals in [paper-stats.txt](results/paper-stats.txt).
 
 **Rerunning inference** requires licensed video, the evaluation manifests, private checkpoints and a compatible CUDA environment. The public files support reanalysis. They cannot regenerate model outputs on their own. See [worker entry points and dependencies](HANDOFF.md) and [checkpoint hashes](results/checkpoints/).
 
