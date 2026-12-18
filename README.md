@@ -14,6 +14,8 @@ Once the door closes, the camera can no longer see the mug. Relay stores frame f
 
 On 511 questions from 24 unseen HourVideo Dev videos, Relay generated its first token in **47 ms** at the median. RAG@16 took **636 ms** and answered **20 more questions correctly**.
 
+[![HourVideo accuracy versus latency. Relay is the green star. The blue line connects RAG budgets 2, 4, 8 and 16.](results/hourvideo-511.svg)](results/hourvideo-511.pdf)
+
 | Method | Median TTFT (ms) | Correct / 511 | Accuracy | Truncated |
 | --- | ---: | ---: | ---: | ---: |
 | Recent 768 | 4,145.2 | 152 | 29.75% | 28 |
