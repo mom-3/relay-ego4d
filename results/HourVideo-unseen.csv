@@ -1,0 +1,7 @@
+comparison,subset,method,videos,questions,hits,accuracy_pct,truncated,single_prefill_median_ms,unbatched_e2e_median_ms
+all6,unseen,rl,24,511,123,24.07,125,47.0,12711.5
+all6,unseen,rag2,24,511,107,20.94,179,107.9,19702.3
+all6,unseen,rag4,24,511,127,24.85,138,188.1,
+all6,unseen,rag8,24,511,129,25.24,101,326.9,
+all6,unseen,rag16,24,511,143,27.98,66,635.9,
+all6,unseen,recent768,24,511,152,29.75,28,4145.2,
