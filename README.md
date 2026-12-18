@@ -26,6 +26,9 @@ The initial design called for a video bank that a language model could read. The
 
 | Approach | Scaling question | Reference |
 | --- | --- | --- |
+| Egocentric perception | What past observations matter for a future task? | [Ego4D](https://arxiv.org/abs/2110.07058) |
+| Retrieval-augmented generation | How can retrieved documents condition generation? | [RAG](https://arxiv.org/abs/2005.11401) |
+| Online compression | How can a video stream fit a bounded memory? | [MA-LMM](https://arxiv.org/abs/2404.05726) |
 | Long-context video understanding | How well can models use evidence spread across an hour? | [HourVideo](https://arxiv.org/abs/2411.04998) |
 | Retrieval before generation | Which observations should enter the prompt? | [ReMEmbR](https://arxiv.org/abs/2409.13682) |
 | Learned memory layers | Can a decoder read selected values as its hidden state changes? | [Memory Layers at Scale](https://arxiv.org/abs/2412.09764) |
@@ -44,7 +47,7 @@ The initial design called for a video bank that a language model could read. The
 
 **Evaluation.** The main comparison uses 24 HourVideo Dev videos absent from recorded pretraining, SFT and RL rollouts. All six configurations share the same 511 questions, per-question random seeds, Qwen3-VL-2B-Thinking reader family and BF16 inference. Relay uses trained weights. The comparison measures whole systems, so it cannot isolate the effect of architecture alone.
 
-- One NVIDIA H100 per evaluation worker. The archived environment used Python 3.12, PyTorch 2.9.0, CUDA 12.8 and Transformers 5.27.0. [Environment notes](HANDOFF.md) include model revisions and H200 training kernels. Total GPU-hours were not recorded reliably.
+- One NVIDIA H100 per evaluation worker. The [core worker dependencies](requirements.txt) record the available version pins. The archived environment used Python 3.12, PyTorch 2.9.0, CUDA 12.8 and Transformers 5.27.0. [Environment notes](HANDOFF.md) include model revisions and H200 training kernels. Total GPU-hours were not recorded reliably.
 - Each question gets one sampled response per method with temperature 0.6, top-p 0.95, top-k 20 and a 1,024-token cap. Seeds appear in the [question-level records](results/hourvideo-per-question.csv).
 - [HourVideo](https://huggingface.co/datasets/HourVideo/HourVideo) gates access and lists Apache-2.0 for its dataset. The underlying videos require separate [Ego4D access](https://ego4d-data.org/docs/start-here/).
 

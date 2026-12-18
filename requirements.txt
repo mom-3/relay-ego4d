@@ -1,0 +1,4 @@
+# Core model worker versions in HANDOFF.md. CPU reanalysis uses only the standard library.
+torch==2.9.0
+torchvision==0.24.0
+transformers==5.27.0
