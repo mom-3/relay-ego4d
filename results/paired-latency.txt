@@ -1,0 +1,7 @@
+rag2 ttft_ms 509 Relay faster, quartiles in ms 56.5 61.7 66.7
+rag4 ttft_ms 511 Relay faster, quartiles in ms 126.1 139.3 149.7
+rag8 ttft_ms 511 Relay faster, quartiles in ms 267.1 278.5 288.3
+rag16 ttft_ms 511 Relay faster, quartiles in ms 564.9 585.7 604.4
+recent768 ttft_ms 511 Relay faster, quartiles in ms 4023.6 4093.3 4187.1
+rag2 e2e_ms 274 Relay faster, quartiles in ms -3872.8 750.4 10875.2
+Relay faster than all five at TTFT 509
