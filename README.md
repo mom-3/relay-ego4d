@@ -1,4 +1,4 @@
-# Relay: Learning to Retrieve from Long-Horizon Video
+# Learning to Retrieve from Long-Horizon Video E2E
 
 [Paper](deliverables/T04_SLLM_Final_Paper.pdf) · [Slides](deliverables/T04_SLLM_Final_Presentation.pdf) · [LaTeX](paper/) · [Experiment logs](results/)
 
@@ -14,11 +14,11 @@ Once the door closes, the camera can no longer see the mug. Relay stores frame f
 
 On 511 questions from 24 unseen HourVideo Dev videos, Relay generated its first token in **47 ms** at the median. RAG@16 took **636 ms** and answered **20 more questions correctly**.
 
-[![HourVideo accuracy versus latency. Relay is the green star. The blue line connects RAG budgets 2, 4, 8 and 16.](results/hourvideo-511.svg)](results/hourvideo-511.pdf)
+[![HourVideo accuracy versus latency. Relay is the green star. The blue line connects RAG budgets 2, 4, 8 and 16 to the 768-frame window baseline.](results/hourvideo-511.svg)](results/hourvideo-511.pdf)
 
 | Method | Median TTFT (ms) | Correct / 511 | Accuracy | Truncated |
 | --- | ---: | ---: | ---: | ---: |
-| Recent 768 | 4,145.2 | 152 | 29.75% | 28 |
+| sliding window atten | 4,145.2 | 152 | 29.75% | 28 |
 | RAG@2 | 107.9 | 107 | 20.94% | 179 |
 | RAG@4 | 188.1 | 127 | 24.85% | 138 |
 | RAG@8 | 326.9 | 129 | 25.24% | 101 |
@@ -53,7 +53,7 @@ At layer 26, four attention heads each select 16 frames. The selection can chang
 
 | Method | Video available to the reader |
 | --- | --- |
-| [Recent 768](code/eval574/longqa/full/fast/engine3.py) | The last 768 frames, up to 9.6 minutes |
+| [sliding window atten](code/eval574/longqa/full/fast/engine3.py) | The input is limited to the last 768 frames (9.6 minutes). The decoder uses standard attention within that prompt. |
 | [RAG@K](code/runtime/hourvideo/evaluate_hour.py) | The top 2, 4, 8 or 16 six-second clips ranked by question similarity, then placed in chronological order |
 | [Relay RL](code/archive/memory.py) | Frame keys and values from the available history, queried at each token |
 
@@ -69,7 +69,7 @@ On [510 held-out Ego4D questions](results/ego-transfer-8.csv), the pretrained re
 
 ## Related work
 
-The [paper](deliverables/T04_SLLM_Final_Paper.pdf) compares retrieval before generation (RAG, ReMEmbR), online compression (MA-LMM) and learned memory layers. The [HourVideo paper](https://arxiv.org/abs/2411.04998) reports 37.3% for Gemini Pro 1.5 on a different evaluation set. Our highest score on the 511-question subset was 29.75% with Recent 768.
+The [paper](deliverables/T04_SLLM_Final_Paper.pdf) compares retrieval before generation (RAG, ReMEmbR), online compression (MA-LMM) and learned memory layers. The [HourVideo paper](https://arxiv.org/abs/2411.04998) reports 37.3% for Gemini Pro 1.5 on a different evaluation set. Our highest score on the 511-question subset was 29.75% with sliding window atten.
 
 ## Team
 
