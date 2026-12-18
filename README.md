@@ -8,10 +8,16 @@
 
 ## Team and links
 
-**Project account** [@mom-3](https://github.com/mom-3) · **Theme** Efficient inference with external video memory
+**Team T04** · Hongfei Zhang (hz3045) · [@mom-3](https://github.com/mom-3) · **Theme** Efficient inference with external video memory
+
+**Contribution statement — Hongfei Zhang**
+
+I was the only member of Team T04. I developed Relay, ran the video-memory experiments, analyzed the results and presented the project. I give myself full credit for the project and think I did a good job.
 
 | Resource | Location |
 | --- | --- |
+| Final paper | [T04_SLLM_Final_Paper.pdf](deliverables/T04_SLLM_Final_Paper.pdf) · [IEEEtran source](paper/) |
+| Final presentation | [T04_SLLM_Final_Presentation.pdf](deliverables/T04_SLLM_Final_Presentation.pdf) · Public edition with illustrative frames |
 | Repository | [mom-3/relay-ego4d](https://github.com/mom-3/relay-ego4d) |
 | Training and evaluation | [Results guide](RESULTS.md) · [Logs and tables](results/) |
 | Reproduction | [Main comparison](tools/main_result.py) · [Experiment guide](HANDOFF.md) |
@@ -47,8 +53,8 @@ The initial design called for a video bank that a language model could read. The
 
 **Evaluation.** The main comparison uses 24 HourVideo Dev videos absent from recorded pretraining, SFT and RL rollouts. All six configurations share the same 511 questions, per-question random seeds, Qwen3-VL-2B-Thinking reader family and BF16 inference. Relay uses trained weights. The comparison measures whole systems, so it cannot isolate the effect of architecture alone.
 
-- One NVIDIA H100 per evaluation worker. The [core worker dependencies](requirements.txt) record the available version pins. The archived environment used Python 3.12, PyTorch 2.9.0, CUDA 12.8 and Transformers 5.27.0. [Environment notes](HANDOFF.md) include model revisions and H200 training kernels. Total GPU-hours were not recorded reliably.
-- Each question gets one sampled response per method with temperature 0.6, top-p 0.95, top-k 20 and a 1,024-token cap. Seeds appear in the [question-level records](results/hourvideo-per-question.csv).
+- One NVIDIA H100 per evaluation worker. The [core worker dependencies](requirements.txt) record the available version pins. The archived environment used Python 3.12, PyTorch 2.9.0, CUDA 12.8 and Transformers 5.27.0. [Environment notes](HANDOFF.md) include model revisions and H200 training kernels. Training-log timestamps span 5.66 hours for pretraining, 9.84 for joint SFT and 3.77 for RL. These elapsed spans include pauses. Total GPU-hours were not recorded reliably.
+- Each question gets one sampled response per method with temperature 0.6, top-p 0.95, top-k 20 and a 1,024-token cap. Sampling uses a [per-question stream derived from 1234](code/runtime/hourvideo/sampling.py). Seeds appear in the [question-level records](results/hourvideo-per-question.csv).
 - [HourVideo](https://huggingface.co/datasets/HourVideo/HourVideo) gates access and lists Apache-2.0 for its dataset. The underlying videos require separate [Ego4D access](https://ego4d-data.org/docs/start-here/).
 
 ## 4. Results
@@ -100,7 +106,7 @@ python3 tools/main_result.py
 python3 tools/paper_stats.py
 ```
 
-The first command after cloning and entering the repository checks training logs and both benchmarks. The second prints all six rows, the paired accuracy interval and the TTFT ratio. The third reproduces the completion breakdown, quartiles and intervals in [paper-stats.txt](results/paper-stats.txt).
+The first command after cloning and entering the repository checks training logs and both benchmarks. The second prints all six rows, the paired accuracy interval and the TTFT ratio. The third reproduces the completion breakdown, history groups, quartiles and intervals in [paper-stats.txt](results/paper-stats.txt).
 
 **Rerunning inference** requires licensed video, the evaluation manifests, private checkpoints and a compatible CUDA environment. The public files support reanalysis. They cannot regenerate model outputs on their own. See [worker entry points and dependencies](HANDOFF.md) and [checkpoint hashes](results/checkpoints/).
 
@@ -108,16 +114,17 @@ The first command after cloning and entering the repository checks training logs
 
 | Tool | Use | Check |
 | --- | --- | --- |
-| OpenAI Codex | README drafting and [bootstrap script](tools/main_result.py) | Recomputed table entries from individual records and checked against archived summaries |
+| OpenAI Codex | Code organization, literature review, paper and README drafting, figures, slides and [statistical analysis](tools/paper_stats.py) | Recomputed table entries from individual records and checked against archived summaries |
 | Claude Sonnet 5 | Scored nonempty Ego4D answers using a text rubric | [Second judge audit](results/ego-judge-audit.csv) with different instructions. HourVideo uses option correctness. |
 
 ## 9. License and citation
 
-This snapshot has no repository-wide license. Dataset and model access terms apply separately.
+Project code is released under the [MIT License](LICENSE). The [Qwen3-VL-2B-Thinking](https://huggingface.co/Qwen/Qwen3-VL-2B-Thinking) and [Qwen3-VL-Embedding-2B](https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B) model cards list Apache-2.0. Model weights, private fine-tuned checkpoints and licensed videos are excluded. Dataset terms are described in Section 3.
 
 ```bibtex
 @misc{relay2026sllm,
   title = {Relay: Learning to Retrieve from Long-Horizon Video},
+  author = {Zhang, Hongfei},
   year = {2026},
   note = {SLLM Fall 2026 Final Project, Columbia University},
   url = {https://github.com/mom-3/relay-ego4d}

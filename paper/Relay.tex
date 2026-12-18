@@ -1,0 +1,291 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,graphicx,booktabs,array}
+\usepackage[hidelinks]{hyperref}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{document}
+\title{Relay: Learning to Retrieve from Long-Horizon Video}
+\author{\IEEEauthorblockN{Hongfei Zhang (hz3045)}
+\IEEEauthorblockA{Team T04, Columbia University, COMS E6998 008, Fall 2026\\
+\url{https://github.com/mom-3/relay-ego4d}}}
+\maketitle
+\begin{abstract}
+
+A video assistant can spend more time processing a retrieved clip than finding it. We study where to introduce visual evidence into a language model. Relay encodes video in advance and lets each decoder token read selected frame values at an intermediate layer. We compare Relay with question-based clip retrieval at four budgets and a recent-frame window on 511 five-choice questions from 24 unseen HourVideo Dev videos. On an H100 with prebuilt indexes, median time to first token was 47.0 ms for Relay and 635.9 ms for retrieval of 16 clips. Relay answered 123 questions correctly against 143 for the 16-clip baseline. The paired accuracy difference was -3.91 percentage points with a 95\% video-bootstrap interval of -9.74 to +1.61. Seventeen of the twenty net additional correct answers came from questions on which only one system finished within the token budget. In a separate Ego4D experiment, visual pretraining improved early evidence retrieval, but most of the advantage disappeared over supervised training. These results identify two separate challenges for long-video systems: getting evidence into the decoder quickly and producing a usable answer before generation stops.\end{abstract}
+
+\section{Introduction}
+
+A robot puts a mug on a shelf and closes the door. A minute later, its camera shows a closed cabinet. If a person asks where the mug went, the decisive observation may last only a few seconds. A longer camera history increases the chance that the robot recorded the event. It also increases the number of irrelevant frames that a language model might process before responding.
+
+One possible design keeps a rolling window of recent frames. This works if the event occurred recently, but eventually the frame that identifies the shelf leaves the window. Another design indexes clips in advance. At question time it finds likely evidence, inserts those clips into the prompt and runs the decoder over the resulting sequence. A good index reduces search cost. The model still has to process the selected pixels, even when the answer is a single word.
+
+Relay takes advantage of a difference between the time an observation arrives and the time someone asks about it. A writer encodes frames as they become available. A reader projects a partially computed token state into a query and reads features from the bank. This design makes the read depend on the current state of generation. It also places an operation whose cost depends on video length inside every decoding step. Measuring the first token alone could therefore give an incomplete account of the system.
+
+\subsection{Questions and scope}
+
+We ask three questions. First, what time to first token (TTFT) does an internal read achieve relative to a fixed video window and clip retrieval at several budgets? Second, when answer accuracy differs, how much of the observed difference occurs on questions where both models finish? Third, can the video itself supply useful retrieval supervision before the model learns to answer text questions?
+
+The original project idea was to give a language model access to a video bank. We added an explicit transfer experiment because a successful visual lookup need not imply that a text query can use the same key space. We also separated time to first token from full response time because an internal memory read recurs during decoding. The empirical scope is recorded video QA. The cabinet example motivates the latency question, but the experiments do not establish performance on a live robot.
+
+\subsection{Findings}
+
+Across the six evaluated configurations, Relay began generating earliest. A recent-frame baseline had the highest observed five-choice accuracy and the longest median prefill. The separation between systems was much clearer for latency than for accuracy. A paired analysis of completion outcomes shows why the generation budget matters when comparing methods. A second experiment follows retrieval over eight supervised checkpoints. It shows a sizable early advantage from visual pretraining alongside a much smaller difference at the end.
+
+\section{Background and taxonomy}
+
+\subsection{What scales with video length?}
+
+Consider a recording with $C$ clips and $F$ sampled frames per clip. If the visual front end supplies $P$ embeddings per frame, feeding the entire recording directly to a decoder introduces roughly $CFP$ visual positions before the question. Actual token counts depend on temporal pooling, resizing, markers and the model processor. The decoder computes states for the prompt during prefill and caches keys and values for later decoding. A longer prompt can increase both prefill work and the state retained for generation.
+
+A video index changes this accounting. For a top-$K$ system the visual prompt scales roughly with $KFP$, while the index still covers $C$ clips. For an internal reader, the prompt can stay short while the bank grows. A dense scan over frame keys can cost more with every added minute, even when the number of selected values stays fixed. We distinguish the number of candidates scored, the number of values read and the number of positions in the decoder prompt. These quantities coincide only in special implementations.
+
+The relevant latency also depends on when the user arrives. A camera may have indexed the last hour before a question is asked. An uploaded video may need to be processed from scratch. We call the first case a warm query. A cold query includes a build cost. If one index is reused for $Q$ requests and the build is serial, its average contribution is the build time divided by $Q$. A live stream instead needs a writer that can keep up with incoming frames while the reader serves requests.
+
+\subsection{Evidence and evaluation}
+
+Grauman et al. \cite{r1} organized Ego4D around activities seen from the camera wearer's perspective. The episodic memory problem motivates retrieval of an observation that has left the field of view. Camera motion makes this different from searching a fixed surveillance feed. The room can look different on a return visit, and two similar views can correspond to different stages of an activity. An index that finds a visually similar frame may still return the wrong event.
+
+Chandrasegaran et al. \cite{r2} extend the horizon with HourVideo. The benchmark includes perception, reasoning and navigation questions over long recordings. A five-choice task supplies a well-defined scoring rule and a 20\% uniform guessing reference. It also creates opportunities to answer from the wording of the choices. We therefore examine annotated evidence retrieval on a separate QA dataset and report memory interventions there. We keep the two scores separate because open-ended judgment and option selection measure different behavior.
+
+\subsection{Retrieve observations before answering}
+
+Lewis et al. \cite{r3} combine a learned document retriever and a generator. Their sequence and token formulations differ in how the generator marginalizes over retrieved documents. This distinction matters for video. A retrieval distribution can vary during generation even if the candidate documents were selected earlier. Our clip baseline makes one ranking from the question and supplies an ordered block of pixels. It implements a simple retrieval pipeline without reproducing either marginalization objective.
+
+ReMEmbR \cite{r4} addresses a closer application. It indexes descriptions of robot observations with spatial and temporal information and supports repeated retrieval during reasoning. A description can turn a long visual sequence into a compact searchable record. It can also discard an attribute that becomes important later. A caption that records putting away a mug may omit the shelf. Our baseline retrieves the original clips, preserving visual details for the reader at the cost of processing the selected frames. ReMEmbR also allows multiple searches, so treating it as a single clip ranking would obscure an important part of the design.
+
+\subsection{Compress observations as they arrive}
+
+MA-LMM \cite{r5} processes long videos online. Its memory bank compresses visual information over time, exploiting redundancy between adjacent observations. This is attractive for an always-on stream where storage must remain bounded. A visually small change such as moving an object between adjacent shelves can be important even when most of the frame stays the same. An evaluation of temporal compression should measure whether the decisive change survives as well as the total number of retained tokens.
+
+A recent window is the simplest retention policy in our comparison. It has a hard bound on the frames presented to the reader and a known failure mode. Earlier evidence becomes unavailable once it crosses the boundary. The window provides a reference for the value of selecting evidence by content. It gives no direct estimate of how a learned compression policy would perform.
+
+\subsection{Read memory inside the network}
+
+Berges et al. \cite{r6} study sparse trainable memory layers as a way to add model capacity. They scale to 128 billion memory parameters and report strong gains on factual tasks. A learned address space and a small active subset motivate our reader. The contents of the two memories have different lifetimes. A parameter table persists across examples. Relay constructs a new bank from observations for each video. Increasing video duration thus increases instance-specific storage and search work without changing the number of learned projection weights.
+
+This difference changes the transfer problem. A persistent table can encode facts seen during optimization. A video writer must produce useful keys for an event that occurs after training. The reader must also learn which attributes of a natural-language question correspond to those keys. Visual self-supervision can expose the reader to many nearby observations cheaply, but it does not provide the language that identifies a particular event.
+
+\section{Comparing published claims}
+
+Table I groups prior work by the resource each design tries to control. Only HourVideo supplies a directly related benchmark score. Even there, model size, sampled questions and decoding rules differ. We use the published numbers to frame the difficulty of the task and compare our methods on common questions.
+
+\begin{table}[!t]\centering\caption{Survey of evidence representations and their limits.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}L{.21\columnwidth}L{.32\columnwidth}L{.39\columnwidth}@{}}\toprule Work & Representation or scale & Limit for this comparison\\\midrule Ego4D [1] & Over 3,000 h of first-person video & Dataset scale does not specify inference cost\\HourVideo [2] & Human 85.0\%, Gemini 37.3\% & Different models and split\\RAG [3] & Retrieved text passages & Text lacks visual prefill cost\\ReMEmbR [4] & Captions, time and location & Robot navigation uses additional signals\\MA-LMM [5] & Compressed online features & Retention policy differs from a window\\Memory Layers [6] & Up to 128B memory parameters & Persistent learned content\\\bottomrule\end{tabular}\end{table}
+
+The HourVideo paper reports 25.7\% for GPT-4V and 22.3\% for LLaVA-NeXT in its zero-shot study, alongside 37.3\% for Gemini Pro 1.5 and 85.0\% for human experts \cite{r2}. Our six observed accuracies range from 20.94\% to 29.75\%. The low absolute levels are consistent with the difficulty of extracting evidence from long recordings. A direct ranking against those models would require evaluating them on the same 511 questions with the same access to the video and the same stopping rule.
+
+A second comparison concerns what a speed claim means. ReMEmbR studies an agent that can issue queries and act in an environment. Memory Layers studies how much parameter capacity a model can exploit at a compute budget. Neither quantity is equivalent to TTFT under a cached video index. Our comparison fixes a request boundary and varies where video features enter the model. It tests the cost of that choice within our implementations. It does not reproduce the published systems or isolate every engineering choice.
+
+\section{Relay architecture}
+
+\subsection{Writing and querying frames}
+
+We divide a video into six-second clips and sample eight frames per clip at 448 by 256 pixels. A Qwen3-VL-Embedding-2B writer processes each clip. In the joint training path, the writer pools 112 spatial states of width 2,048 per frame by taking their mean. Separate linear maps produce a normalized 1,024-dimensional key and a 256-dimensional value. The resulting frame entries are shared across queries about the same video.
+
+The Qwen3-VL-2B-Thinking reader forms four queries from the hidden state after self-attention at block index 26. Each query has 1,024 components. For head $h$ at token $t$, the score for a valid frame $i$ is
+
+\begin{equation}s_{thi}=q_{th}^{T}k_i / 32.\end{equation}
+
+The denominator is the square root of the query width. We apply root mean square normalization to projected keys and queries. Invalid bank positions receive no probability. Let $S_{th}$ contain the indices of the 16 largest valid scores. The value read by a head is
+
+\begin{equation}u_{th}=\sum_{i\in S_{th}} \frac{\exp(s_{thi})}{\sum_{j\in S_{th}}\exp(s_{thj})} v_i.\end{equation}
+
+The reader concatenates four 256-dimensional outputs and projects the result back into the 2,048-dimensional residual stream. Each head selects independently. Sixty-four selections can include duplicate frames, so counting selections overstates coverage when the heads overlap. The model can change the selected set as the answer evolves. A change in token state does not guarantee a new piece of evidence.
+
+\subsection{Cost of a read}
+
+For $N$ stored frames, the frame key and value tensors alone require $2N(1024+256)$ bytes in BF16. For one hour sampled at eight frames per six seconds, $N=4800$. Those tensors occupy approximately 12.3 MB in decimal units. This calculation excludes model weights, intermediate states, padding, video buffers and decoder caches. It is a storage estimate for the projected bank, not a prediction of total GPU allocation.
+
+The four query-key products require approximately $4N\times1024$ multiply-accumulates for one token. Top-16 selection reduces the number of logically active values. The reference implementation scatters the selected probabilities into a dense array and uses a batched matrix product. The sparsity of the weights therefore does not imply sparse execution of the entire operation. A fused gather could change the balance of memory traffic and arithmetic. Measuring that optimization would require a separate kernel comparison.
+
+\subsection{Dense supervision and sparse reads}
+
+The reader has two distinct paths for learning. In the forward read, only selected values enter the residual. For supervision we can use all valid frame scores. Given annotated clip set $G$ and eligible clip set $E$, let $a_c$ be the log of the sum of exponentiated frame scores within clip $c$. The access loss for one head is
+
+\begin{equation}L_{access}=\log\sum_{c\in E}\exp(a_c)-\log\sum_{c\in G}\exp(a_c).\end{equation}
+
+This rewards probability mass assigned to any annotated clip. The joint training code excludes designated non-gold neighbors from the loss denominator and masks padding. At evaluation we rank evidence across candidates. The loss can give a gradient to a target outside the top 16. It can also assign a low loss to a question with two required events when only one receives substantial mass. This matters for questions asking how an object or action changed.
+
+\section{Learning to use the bank}
+
+\subsection{Visual pretraining}
+
+Each pretraining bank contains 64 clips with eight frames each. A frame supplies the query. The target consists of the seven other feature maps in that clip. The source clip remains in the searchable bank, including the query frame. We mask the query position in the reconstruction loss. This distinction limits what success means. Matching the source frame can identify its clip without finding a semantically related action elsewhere.
+
+The pretraining value path preserves spatial structure. It projects each of 112 positions to 256 dimensions and mixes frames at corresponding positions. The output projection combines heads. A temporary prediction network receives the resulting spatial map plus a learned embedding of the target time position. It predicts the feature at each position for each target frame. Target features are detached and normalized. The reconstruction loss averages one minus cosine similarity across spatial positions and the seven target frames.
+
+The objective is $L_{rec}+0.1L_{access}$. Reconstruction provides a gradient through the read values and output projection. The source-clip objective directly supervises scores. The temporal embeddings and prediction network are removed after pretraining. Spatial pooling in the QA reader reduces storage and changes the information available downstream. In particular, a good prediction of nearby visual features does not ensure that the pooled representation preserves the side of a shelf.
+
+\begin{figure}[!t]\centering\includegraphics[width=\columnwidth]{pretrain.png}\caption{Validation over 125,504 pretraining updates. The same source clip remains searchable, so high retrieval accuracy measures within-bank visual matching.}\end{figure}
+
+The run contains 685,397 eight-frame chunks and 5,483,176 frame queries. The archived 12,288-query validation measurements show source-clip top-one accuracy increasing from 1.40\% to 81.36\%. Reconstruction loss falls from 0.993 to 0.472. The initial accuracy is close to the one-in-64 uniform reference. The large gain motivates a transfer test with text queries rather than an assumption that the same accuracy will carry over.
+
+\subsection{Supervised transfer}
+
+The next stage replaces the frame query with a token state. Each training example pairs a question and target response with a video bank and annotated evidence clips. The model sees a response prefix under teacher forcing. The state immediately before each target token supplies the query, which prevents the target token itself from entering its predictor. At the first answer position the reader has access to the question and prompt, making that position useful for evaluating evidence retrieval independently of a generated answer.
+
+Joint supervised fine-tuning (SFT) combines response cross-entropy and the access loss with weight 0.1. It updates the reader, memory projections and writer language model while keeping the vision encoder frozen. The training plan contains 46,485 examples. One epoch with global batch size 16 gives 2,906 updates including the partial batch. The training script uses seed 42, AdamW with coefficients 0.9 and 0.95, weight decay 0.01 and gradient norm clipping at 1. Peak learning rates are $5\times10^{-6}$ for each language model and $5\times10^{-5}$ for memory. A linear warm-up lasts 145 updates. Rates stay constant through update 2,615 and decay exponentially to one tenth of peak.
+
+We compare this initialization with a run that starts the memory from scratch while retaining the base foundation models. Both runs use the same supervised plan. This control matters because a comparison against a text model with no reader would conflate two effects: adding a new path and pretraining it. We save retrieval measurements through training to distinguish sample efficiency from final performance.
+
+\subsection{Reinforcement learning}
+
+The final Relay checkpoint follows 50 policy updates from the pretrained SFT model. For each candidate training question, the policy samples eight continuations at temperature 1. A judge evaluates the answer, and groups with a mixture of correct and incorrect valid completions contribute to training. The worker collects four such groups per update. The group objective centers and scales rewards within a question. A length penalty grows linearly after token 288 to a maximum of 0.2 at the 384-token training cap.
+
+The reinforcement learning stage allows the vision parameters to change. The policy's feedback concerns answer quality and length. There is no separate target identifying which frames must be selected in each reasoning step. A policy can therefore improve its reward by changing response style or stopping behavior. We retain the supervised checkpoint in the Ego4D comparison so that the final policy can be assessed against its immediate starting point. The 1,024-token evaluation budget differs from the shorter rollout budget.
+
+\section{Experimental comparison}
+
+\subsection{Benchmark selection and matching}
+
+The main evaluation uses HourVideo Dev \cite{r2}. We compare video identifiers against the recorded visual pretraining, supervised training and reinforcement learning inputs. An unseen video is absent from all three records. This definition cannot rule out exposure during training of the original foundation models. The primary cohort contains 511 questions from 24 unseen videos. All six systems produced records on these questions.
+
+The wider archive contains 1,182 questions from 50 videos for the two original methods. Some additional methods stopped before covering all videos. Comparing each method on all of its available rows would change the composition of the benchmark from column to column. We instead intersect video and question identifiers before filtering for unseen videos. We keep the wider two-method results available for auditing. There are 6,899 method-question records in the full archive, including rows outside the primary cohort.
+
+The secondary evaluation uses 510 held-out Ego4D questions from 45 videos. We remove the original 64 development questions from the historical 574-question set. This is a question holdout. It provides a different generalization test from the unseen-video split. Nonempty answers are judged with Claude Sonnet 5 against a reference under a fixed rubric. Empty answers count as wrong. A second rubric audit is included in the repository. The main HourVideo comparison uses the correct option directly and does not depend on an LLM judge.
+
+\subsection{Baselines and their information budgets}
+
+\textbf{Recent 768.} The reader receives the most recent 768 sampled frames or the entire available prefix if shorter. At eight frames per six seconds, a full window covers 576 seconds. The included histories range from 55 to 777 chunks. A short example may fit entirely. On longer examples, the method cannot access a discarded frame, even if the question names its contents precisely.
+
+\textbf{Clip retrieval.} We embed the text query and score it against the precomputed clip vectors by dot product. The system takes the highest scoring 2, 4, 8 or 16 clips and sorts their indices in time order before inserting all eight frames per clip. This allows at most 12, 24, 48 or 96 seconds of visual evidence, potentially drawn from distant events. Holding the scoring rule fixed lets the budget sweep expose the cost of adding visual context. A larger budget also changes the distractors, so accuracy need not increase monotonically.
+
+\textbf{Relay RL.} We use the trained reader and its matching writer. The decoder can query the available history without inserting the corresponding video frames into the prompt. Image answer options, when present, remain available. The same model family underlies the baselines, but only Relay uses the jointly trained memory checkpoint. The comparison therefore estimates system behavior at the selected checkpoints. A controlled attribution of the entire difference to the retrieval layer would require additional training controls.
+
+\subsection{Software, timing and compute}
+
+Evaluation uses one NVIDIA H100 per worker with BF16 inference. The archived stack records Python 3.12, PyTorch 2.9.0, torchvision 0.24.0, CUDA 12.8 and Transformers 5.27.0. The model revisions are recorded in the repository guide. We use the archived worker implementations at commit 8939871. Each request has its own prefill. The reader checks the prompt plus generation allowance against the model's context limit. The measured prompt lengths vary because controlling visual prompt size is a purpose of the comparison.
+
+For the original Relay and RAG@2 workers, two synthetic warm-up requests cover text and image choices before scored evaluation. A synchronized wall-clock timer starts before online query preparation and stops after sampling the first token. It includes prompt processing, online ranking when applicable, transfer to the device and first-token computation. Video indexing happens earlier. The token can begin internal reasoning, so the metric measures response onset. The four extended workers use individual prefills and batched continuation decoding. We restrict end-to-end comparisons to the original two workers with single-request decoding.
+
+We can reconstruct portions of the compute budget from timestamps. The first and last recorded events span 5.66 hours for visual pretraining, 9.84 hours for joint SFT and 3.77 hours for RL. These are elapsed spans, including any interruptions and validation. The formal pretraining code targets a single H200. An elapsed span alone cannot establish billed accelerator time across restarts, parallel evaluation workers, scratch training and pilots. The complete project GPU-hour total is unavailable. All reported speed comparisons use H100 evaluation measurements.
+
+\subsection{Sampling and quality checks}
+
+We draw one response per question and method with temperature 0.6, top-20 filtering and nucleus probability 0.95. The repetition penalty is 1 and the presence penalty is zero. A deterministic stream derives from the first eight bytes of a SHA-256 digest of a string containing seed 1234 and the request key. The worker reads the bytes in little-endian order and clears the sign bit. This makes retries independent of worker scheduling. Identical random streams do not force identical outputs when model probabilities differ.
+
+Evaluation caps responses at 1,024 generated tokens. We count a truncated response as incorrect even if its unfinished reasoning contains a correct guess. Quality checks enforce one record per method and question, identical paired seeds and the absence of a correct flag on any truncated row. We recalculate counts and median TTFT from the individual files and compare them with the archived summaries. These checks detect inconsistent aggregation. They cannot independently validate the original labels without access to the underlying examples.
+
+\subsection{Uncertainty}
+
+Questions about a single video share scenes and objects. Treating them as independent would discard this dependence. For each bootstrap replicate we draw 24 video identifiers with replacement, keeping all the questions of each selected video and their paired outcomes. We divide summed correct counts by the number of questions drawn. A longer video with more questions therefore carries more weight in the point estimate than a video with few questions.
+
+We use 10,000 replicates with seed 42 and report percentile endpoints. For a difference, both methods use the same resampled videos. TTFT spread is the empirical interquartile range across requests. This describes workload variation. It cannot estimate repeat timing noise for a fixed prompt. The intervals also omit variation from retraining models or drawing a fresh stochastic answer for each question.
+
+\section{Results}
+
+\subsection{Prompt length and latency}
+
+\begin{table}[!t]\centering\caption{HourVideo Dev on 511 matched questions. Prompt and TTFT are medians. Quartiles give the middle half of TTFT observations in milliseconds.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrr@{}}\toprule Method & Prompt & TTFT & TTFT quartiles\\\midrule Relay & 128 & 47.0 & 42.2 to 53.8\\RAG@2 & 1,109 & 107.9 & 104.9 to 111.8\\RAG@4 & 2,091 & 188.1 & 173.9 to 196.8\\RAG@8 & 4,053 & 326.9 & 317.3 to 334.9\\RAG@16 & 7,977 & 635.9 & 610.9 to 651.6\\Recent 768 & 47,356 & 4,145.2 & 4,076.3 to 4,236.5\\\bottomrule\end{tabular}\end{table}
+
+RAG@16 used a median prompt about 62 times as long as Relay's. Its median TTFT was 13.52 times as large. The two ratios need not match. Both systems pay fixed request costs. Relay also performs a memory read and the RAG system embeds and ranks the query. Within the clip sweep, doubling the budget from eight to sixteen adds 3,924 median prompt positions and 309.0 ms to median TTFT. The middle halves of the observed latency distributions are separated across all six configurations.
+
+\begin{figure}[!t]\centering\includegraphics[width=\columnwidth]{latency.png}\caption{Accuracy and warm response onset. Bars show video-bootstrap intervals. The dotted line shows the expected accuracy of uniform guessing. The horizontal axis is logarithmic.}\end{figure}
+
+Recent 768 has a median prompt of 47,356 positions. This is useful evidence about the cost of a recent visual window even though it covers only part of many recordings. A count of all visual features encoded offline would overstate what the baseline actually presents to the language model. Reporting the measured prompt count prevents that ambiguity.
+
+\subsection{Does the latency ordering depend on history length?}
+
+We divide requests by the number of available six-second chunks before retrieval. The cut points of 300 and 500 correspond to 30 and 50 minutes. This exploratory analysis asks whether the observed advantage is concentrated in the shortest histories. We use all questions within each range irrespective of whether the model returned a valid answer. Conditioning latency on answer completion would remove a different fraction of each system's workload.
+
+\begin{table}[!t]\centering\caption{Median TTFT in milliseconds by available history. The last group begins at 50 minutes. Each method processes the same questions within a row.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrrr@{}}\toprule Minutes & Count & Relay & RAG@2 & RAG@16\\\midrule Below 30 & 134 & 45.8 & 106.0 & 611.6\\30 to under 50 & 166 & 49.8 & 110.5 & 634.3\\50 or more & 211 & 45.6 & 108.1 & 642.7\\\bottomrule\end{tabular}\end{table}
+
+The order persists in all three groups. In the longest histories, the middle half of Relay times spans 41.8 to 52.8 ms. The corresponding ranges are 105.6 to 110.9 ms for RAG@2 and 629.5 to 653.2 ms for RAG@16. As a check on the interpretation, Recent 768 has median times of 4,172.4, 4,112.1 and 4,162.5 ms across the three groups. Once the window is full, increasing available history adds no input frames to this baseline.
+
+The small variation in Relay's median does not establish constant-time search. The comparison changes the questions, the videos and potentially the worker alongside the bank length. Also, an operation can scale linearly and still account for a small fraction of a request over the measured range. For a direct scaling experiment, we would reuse a single prompt, vary only the number of distractor frames, warm each bank and repeat the forward pass. Timing projections, score computation, selection and value mixing separately would reveal which component limits further growth.
+
+\subsection{Accuracy and the retrieval budget}
+
+\begin{table}[!t]\centering\caption{Accuracy on the same 24 videos. Intervals resample videos. The last column counts responses that reached the budget.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrrr@{}}\toprule Method & Correct & Accuracy & 95\% interval & Capped\\\midrule Relay & 123 & 24.07\% & 21.12--27.06 & 125\\RAG@2 & 107 & 20.94\% & 17.23--25.55 & 179\\RAG@4 & 127 & 24.85\% & 20.15--30.24 & 138\\RAG@8 & 129 & 25.24\% & 21.16--29.84 & 101\\RAG@16 & 143 & 27.98\% & 23.94--32.74 & 66\\Recent 768 & 152 & 29.75\% & 25.04--35.45 & 28\\\bottomrule\end{tabular}\end{table}
+
+Increasing the retrieval budget from two to sixteen clips yielded 36 additional correct answers. The largest change between successive budgets occurred from two to four clips, with 20 additional correct answers. Going from four to eight added two. The high variability across videos makes it unsafe to interpret this pattern as a precise saturation point.
+
+Relay answered 16 more questions correctly than RAG@2. The paired difference was +3.13 percentage points with an interval from -3.00 to +8.53. Against RAG@8 the difference was -1.17 points with an interval from -7.20 to +4.32. Against RAG@16 it was -3.91 points with an interval from -9.74 to +1.61. Relay scored lower on 14 videos, tied on five and scored higher on five. The difference against Recent 768 was -5.68 points with an interval from -12.38 to +0.36. All these intervals include zero. They leave room for practically important losses and do not establish equivalence.
+
+\subsection{Why completion changes the comparison}
+
+\begin{figure}[!t]\centering\includegraphics[width=\columnwidth]{completion.png}\caption{Outcomes under the common generation cap. Each row sums to 511. The middle segment counts completed responses that did not earn credit.}\end{figure}
+
+A system can miss a question by finishing with an incorrect option or by failing to return an option in time. The proportion of capped responses varies from 28 of 511 for Recent 768 to 179 of 511 for RAG@2. For Relay, nearly one quarter of the responses reach the limit. A comparison that silently drops these rows gives each method a different test set.
+
+\begin{table}[!t]\centering\caption{Matched completion outcomes. Each right-hand column counts correct responses within the indicated subset.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrr@{}}\toprule Finished within budget & Questions & Relay & RAG@16\\\midrule Both & 348 & 110 & 113\\Relay only & 38 & 13 & 0\\RAG@16 only & 97 & 0 & 30\\Neither & 28 & 0 & 0\\Total & 511 & 123 & 143\\\bottomrule\end{tabular}\end{table}
+
+The paired breakdown gives an exact accounting. On the 348 questions where both methods finished, RAG@16 had three more correct responses. It gained another 30 correct answers when Relay alone timed out and lost 13 when only Relay finished. The net difference on cases with exactly one completion was therefore 17. This explains where 17 of the 20 additional correct answers occurred under this scoring rule.
+
+The subset where both finish depends on the outputs of both methods. It may preferentially contain easy questions. Restricting evaluation to this subset cannot establish equal retrieval quality. Nor can we assume that a timed-out response would eventually have been right. A longer-budget experiment should rerun the same questions and report transitions from truncation to correct, incorrect or still incomplete. Holding the sampled prefixes fixed would help distinguish the effect of extra tokens from sampling noise.
+
+\subsection{Beyond the first token}
+
+\begin{table}[!t]\centering\caption{Single-request measurements for the two original HourVideo workers. Build and total times are medians in seconds. Speed is median decode tokens per second.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrrr@{}}\toprule Method & Build & Total & Speed & Peak GB\\\midrule Relay & 9.85 & 12.71 & 31.69 & 19.90\\RAG@2 & 15.35 & 19.70 & 35.18 & 8.80\\\bottomrule\end{tabular}\end{table}
+
+Relay started sooner and finished sooner in the median request, yet its median decode throughput was lower. Median generated length was 408 tokens for Relay and 691 for RAG@2. The observed end-to-end difference thus combines response length, per-token work and prefill latency. A fixed-length decode benchmark would isolate the per-token overhead more directly.
+
+The peak allocation figures also put the small projected bank in context. Relay's measured peak is more than twice the RAG@2 value. The two workers keep different components resident, and the memory statistic covers more than the frame tensors. Assigning the entire gap to stored keys and values would be inconsistent with the storage calculation. The reported total excludes index construction. On a cold request, the measured build times are large relative to either TTFT.
+
+\subsection{Transfer from visual pretraining}
+
+\begin{figure}[!t]\centering\includegraphics[width=\columnwidth]{transfer.png}\caption{Retrieval on the same 510 Ego4D questions. The upper panel counts top-ranked evidence and the lower panel tracks probability mass on annotated clips.}\end{figure}
+
+At update 100, the visually initialized model ranked annotated evidence first on 64 questions, compared with 16 for scratch. At update 500 the counts were 137 and 94, an 8.43-point difference. The pretrained model also placed 14.58\% of its average probability mass on gold clips, compared with 8.59\% for scratch. This second measure distinguishes a shift toward plausible evidence from a change only in which clip ranks first.
+
+At update 2,906 the top-one counts were 195 and 189. Average gold mass reached 24.99\% and 23.24\%. The scratch model had recovered most of the initial difference. The answer-token cross-entropy at step 500 was 0.236 for pretraining and 0.229 for scratch. Better early localization thus coincided with a slightly higher answer loss. The two objectives give different information about what the model has learned.
+
+\begin{table}[!t]\centering\caption{Ego4D question holdout. These are judged free-form answers. Median response onset and full response time use different units.}\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.17}\begin{tabular}{@{}lrrrr@{}}\toprule Condition & Correct & Accuracy & TTFT ms & Total s\\\midrule Scratch SFT & 164 & 32.16\% & 31.1 & 2.75\\Visual + SFT & 169 & 33.14\% & 34.1 & 3.03\\Relay RL & 164 & 32.16\% & 33.4 & 2.83\\Memory off & 117 & 22.94\% & 31.1 & 2.84\\Other bank & 109 & 21.37\% & 32.0 & 2.82\\RAG@16 & 301 & 59.02\% & 626.2 & 4.49\\Context & 311 & 60.98\% & 3,115.8 & 5.74\\\bottomrule\end{tabular}\end{table}
+
+At the final supervised checkpoint, the pretrained model answered five additional questions correctly. The archived paired interval for the 0.98-point difference spans -1.99 to +4.12. The two runs support a descriptive claim about early learning. A stronger claim about the expected benefit of pretraining would require independent training seeds.
+
+Removing memory from the RL reader reduces the observed count from 164 to 117. Substituting unrelated content yields 109. This intervention changes the evidence available to the reader. It does not simply permute the rows of a matching bank. The result is consistent with use of video content on Ego4D. The much higher score of RAG@16 on these same questions indicates considerable room to improve how that content is selected and used.
+
+\section{Discussion}
+
+\subsection{Which system should a user choose?}
+
+A service that already maintains an index and needs an early signal may prefer Relay's short prefill. A user waiting for a final spoken instruction may care little about the first internal reasoning token. In that setting a model that begins later but reliably finishes can be preferable. Our measurements support a comparison of complete latency only for Relay and RAG@2. They leave open whether RAG@16 would return usable answers sooner for some questions.
+
+A recent window provides a simple alternative when a task concerns the last few minutes. Its high observed accuracy is compatible with several explanations. Evidence may be recent, the choices may allow inference from the current scene, or the input may help the reader stop sooner. The baseline never reveals which explanation applies. Grouping questions by the age of a verified evidence span would test whether content search becomes more valuable as events leave the window.
+
+\subsection{What is the bottleneck?}
+
+The visual objective encourages recovery of neighboring frames. Several frames can share room layout and lighting, and the source frame itself remains available. Predicting these stable components can reduce loss while missing the small change that determines the answer. The downstream objective rewards aggregate evidence mass. For a question about switching tools, a model can give most of its mass to the first tool and still miss the second.
+
+A useful diagnostic would separate selection from use. For questions with two annotated events, record how often each head selects at least one frame from each event. Then evaluate the same reader with the candidate set restricted to known evidence and compare it with a distractor set of equal size. If evidence restriction helps, candidate selection deserves attention. If it does little, the next test should vary spatial pooling and the reader's ability to combine events. Neither outcome follows from top-one retrieval alone.
+
+\subsection{Threats to interpretation}
+
+First, pretraining changes initialization and the final policy includes additional optimization. The baseline sweep holds the retrieval implementation fixed more closely than the cross-architecture comparison does. Second, the unseen cohort has only 24 independent video units and a single sampled response per question. The paired analysis accounts for shared videos within this set. It cannot correct for a biased choice of recordings or quantify training variance.
+
+Third, the attempted empty-bank HourVideo worker encountered a mismatch between BF16 cache storage and FP32 states before its first scored batch. There is no measured empty-bank point on that benchmark. The guessing reference cannot estimate how well a language model uses answer options without video. An empty bank, an unrelated bank and the correct bank should be tested on identical prompts after matching cache dtypes and verifying logits against the unbatched implementation.
+
+Finally, the public archive allows independent reanalysis of the measured outputs. The licensed video, private training manifests and model checkpoints are excluded. Source code and hashes describe the computation but cannot regenerate the missing inputs. We distinguish reproducibility of the tables from a fresh replication of model training.
+
+\subsection{Reproducing the comparison}
+
+The public repository preserves the individual metrics needed to audit the comparison without access to video. The verification program reads the training records, checks the step counts and compares the reported metrics with the summary tables. The main result program joins answers by video and question identifiers. An independent statistics script computes quartiles, paired completion outcomes and history groups. All three use Python standard library functions. The scripts preserve the original question weighting when a sampled video appears more than once.
+
+For a fresh run, the video owner would need to recreate the ordered clip banks, associate each question with its available prefix, and supply the corresponding trained weights. The original bank plan determines which observations can be retrieved. Rebuilding an index over the complete recording for every question could expose later observations. This would change the task even if the question and the decoder checkpoint were identical. A useful replication should compare the per-question chunk counts, prompt lengths, seeds and termination flags before interpreting accuracy differences.
+
+\section{Conclusion}
+
+An internal video read allowed a two-billion-parameter reader to start generating in 47 ms on the matched HourVideo workload. A larger retrieved prompt gave more correct answers in the observed sample, with substantial uncertainty across videos. The most informative discrepancy was where those additional answers occurred. Only three of the twenty net gains for RAG@16 came from cases in which both systems finished. Future evaluations should measure answer completion alongside evidence selection and response onset. The early retrieval advantage from visual pretraining gives a concrete starting point for improving sample efficiency, while the small final difference makes a stronger transfer claim premature.
+
+\section*{Contribution statement}
+
+I was the only member of Team T04. I developed Relay, ran the video-memory experiments, analyzed the results and presented the project. I give myself full credit for the project and think I did a good job.
+
+\section*{AI tool use}
+
+I used OpenAI Codex to help organize the code archive, draft the README and paper, review related work, prepare figures and write analysis scripts. Claude Sonnet 5 scored nonempty Ego4D answers. HourVideo used option correctness. The analysis scripts check matched questions, seeds, counts and timing summaries against the archived records. A separate audit examines sensitivity to the judging rubric.
+
+\begin{thebibliography}{9}
+
+\bibitem{r1}K. Grauman et al., ``Ego4D: Around the World in 3,000 Hours of Egocentric Video,'' CVPR, 2022. \url{https://arxiv.org/abs/2110.07058}
+
+\bibitem{r2}K. Chandrasegaran et al., ``HourVideo: 1-Hour Video-Language Understanding,'' 2024. \url{https://arxiv.org/abs/2411.04998}
+
+\bibitem{r3}P. Lewis et al., ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' NeurIPS, 2020. \url{https://arxiv.org/abs/2005.11401}
+
+\bibitem{r4}A. Anwar et al., ``ReMEmbR: Building and Reasoning Over Long-Horizon Spatio-Temporal Memory for Robot Navigation,'' 2024. \url{https://arxiv.org/abs/2409.13682}
+
+\bibitem{r5}B. He et al., ``MA-LMM: Memory-Augmented Large Multimodal Model for Long-Term Video Understanding,'' CVPR, 2024. \url{https://arxiv.org/abs/2404.05726}
+
+\bibitem{r6}V.-P. Berges et al., ``Memory Layers at Scale,'' 2024. \url{https://arxiv.org/abs/2412.09764}
+
+\end{thebibliography}\end{document}

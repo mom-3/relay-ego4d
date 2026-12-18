@@ -42,5 +42,17 @@ def main():
         d[k[0]] += int(data['rl'][k]['hit'])-int(data['rag16'][k]['hit'])
     print(Counter((x>0)-(x<0) for x in d.values()))
     print('chunks range',min(int(r['chunks']) for r in rows),max(int(r['chunks']) for r in rows))
+
+
+def by_length():
+    print('History in six-second chunks, questions, median TTFT and interquartile range (ms)')
+    data = read('hourvideo-per-question.csv')
+    for lo, hi in [(0,300),(300,500),(500,1000)]:
+        for a in ('rl','rag2','rag16','recent768'):
+            r = [x for x in data if x['subset']=='unseen' and x['arm']==a and lo<=int(x['chunks'])<hi]
+            print(lo,hi,a,len(r),*[round(v,1) for v in quantiles([float(x['ttft_ms']) for x in r],n=4,method='inclusive')])
+
+
 if __name__=='__main__':
     main()
+    by_length()

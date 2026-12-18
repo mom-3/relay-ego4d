@@ -13,3 +13,16 @@ paired counts by truncation (Relay, RAG16), then hits
 videos with fewer correct, equal, more correct for Relay than RAG16
 Counter({-1: 14, 1: 5, 0: 5})
 chunks range 55 777
+History in six-second chunks, questions, median TTFT and interquartile range (ms)
+0 300 rl 134 41.4 45.8 52.4
+0 300 rag2 134 103.4 106.0 108.4
+0 300 rag16 134 599.4 611.6 643.8
+0 300 recent768 134 4011.0 4172.4 4241.0
+300 500 rl 166 43.3 49.8 55.9
+300 500 rag2 166 106.1 110.5 120.1
+300 500 rag16 166 616.5 634.3 652.6
+300 500 recent768 166 4076.8 4112.1 4196.9
+500 1000 rl 211 41.8 45.6 52.8
+500 1000 rag2 211 105.6 108.1 110.9
+500 1000 rag16 211 629.5 642.7 653.2
+500 1000 recent768 211 4095.5 4162.5 4256.7
