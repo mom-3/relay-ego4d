@@ -2,7 +2,13 @@
 
 [Paper](deliverables/T04_SLLM_Final_Paper.pdf) · [Slides](deliverables/T04_SLLM_Final_Presentation.pdf) · [LaTeX](paper/) · [Experiment logs](results/)
 
-Relay stores video features in an external memory. At layer 26 of the decoder, four attention heads each select 16 frames for the current token. The reader can change which frames it uses as it generates an answer.
+**Where did the robot put the mug?**
+
+| Moving the mug | On the left shelf | Door closed |
+| :---: | :---: | :---: |
+| ![Robot arm holding the red mug](figures/mug-5.png) | ![Red mug on the left shelf](figures/mug-7.png) | ![Closed cabinet hiding the mug](figures/mug-8.png) |
+
+Once the door closes, the camera can no longer see the mug. Relay stores frame features so the decoder can look back at earlier observations as it answers.
 
 ## HourVideo results
 
@@ -38,6 +44,10 @@ python3 tools/paper_stats.py
 The scripts verify IDs, seeds and logged metrics, then recompute the [main table](results/HourVideo-unseen.csv), confidence intervals and completion counts. Fresh inference requires [Ego4D video access](https://ego4d-data.org/docs/start-here/), [HourVideo access](https://huggingface.co/datasets/HourVideo/HourVideo), private manifests and trained checkpoints. See the [experiment guide](HANDOFF.md) for worker scripts and model revisions.
 
 ## Methods
+
+![The writer encodes eight frames per clip. The decoder reads the resulting keys and values at layer 26.](figures/reader.png)
+
+At layer 26, four attention heads each select 16 frames. The selection can change with every generated token.
 
 | Method | Video available to the reader |
 | --- | --- |
